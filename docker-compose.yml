@@ -1,6 +1,5 @@
 # ============================================================
-#  Backup Monitor — Docker Compose (แบบ A: ใช้ pg-main)
-#  API container เชื่อมไปยัง PostgreSQL container "pg-main"
+#  Backup Monitor — Docker Compose (Dynamic Portability)
 # ============================================================
 
 services:
@@ -21,20 +20,18 @@ services:
     ports:
       - "3111:3001"
     networks:
-      - pg_network
+      - db-net
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      test: [ "CMD", "wget", "-qO-", "http://localhost:3001/api/health" ]
       interval: 15s
       timeout: 5s
       retries: 5
-      start_period: 10s
+      start_period: 15s
 
   # ── Next.js Frontend ───────────────────────────────────────
   frontend:
     build:
       context: ./frontend
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:3111/api
     container_name: backuptrack-ui
     restart: unless-stopped
     ports:
@@ -43,10 +40,9 @@ services:
       api:
         condition: service_healthy
     networks:
-      - pg_network
+      - db-net
 
-# ── เชื่อม network ของ pg-main ──────────────────────────────
+# ── เชื่อม network ของ pg-main (db-net) ───────────────────────
 networks:
-  pg_network:
+  db-net:
     external: true
-    name: ${PG_NETWORK:-bridge}
