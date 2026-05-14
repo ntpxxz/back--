@@ -1,0 +1,13 @@
+{
+  "sourceType": "github",
+  "source": "github",
+  "url": "https://github.com/alirezarezvani/claude-skills",
+  "repo": "alirezarezvani/claude-skills",
+  "ref": null,
+  "subpath": "engineering-team/skills/senior-prompt-engineer",
+  "installSource": "alirezarezvani/claude-skills/engineering-team/skills/senior-prompt-engineer",
+  "skillName": "senior-prompt-engineer",
+  "scope": "legacy",
+  "installedAt": "2026-05-08T06:43:15.533Z",
+  "updatedAt": "2026-05-08T06:43:15.533Z"
+}

@@ -1,0 +1,52 @@
+# ============================================================
+#  Backup Monitor — Docker Compose (แบบ A: ใช้ pg-main)
+#  API container เชื่อมไปยัง PostgreSQL container "pg-main"
+# ============================================================
+
+services:
+  # ── Node.js API ────────────────────────────────────────────
+  api:
+    build: .
+    container_name: backuptrack-api
+    restart: unless-stopped
+    environment:
+      DB_HOST: pg-main
+      DB_PORT: 5432
+      DB_NAME: backup_monitor
+      DB_USER: rootpg
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      JWT_SECRET: ${JWT_SECRET:-change-this-secret}
+      API_PORT: 3001
+      TZ: Asia/Bangkok
+    ports:
+      - "3111:3001"
+    networks:
+      - pg_network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # ── Next.js Frontend ───────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:3111/api
+    container_name: backuptrack-ui
+    restart: unless-stopped
+    ports:
+      - "3113:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - pg_network
+
+# ── เชื่อม network ของ pg-main ──────────────────────────────
+networks:
+  pg_network:
+    external: true
+    name: ${PG_NETWORK:-bridge}

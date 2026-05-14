@@ -1,0 +1,13 @@
+{
+  "sourceType": "github",
+  "source": "github",
+  "url": "https://github.com/alirezarezvani/claude-skills",
+  "repo": "alirezarezvani/claude-skills",
+  "ref": null,
+  "subpath": "engineering-team/skills/senior-fullstack",
+  "installSource": "alirezarezvani/claude-skills/engineering-team/skills/senior-fullstack",
+  "skillName": "senior-fullstack",
+  "scope": "legacy",
+  "installedAt": "2026-05-08T06:43:15.508Z",
+  "updatedAt": "2026-05-08T06:43:15.508Z"
+}
