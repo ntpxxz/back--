@@ -1,28 +1,20 @@
 import type { Metadata } from "next";
-import { Syne, Epilogue, Martian_Mono } from "next/font/google";
 import "./globals.css";
 
-const fontDisplay = Syne({
-  variable: "--font-syne",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-});
+// Use system fonts to ensure reliable Docker builds without external network calls
+const inter = { variable: "--font-inter" };
 
-const fontBody = Epilogue({
-  variable: "--font-epilogue",
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
-});
-
-const fontMono = Martian_Mono({
-  variable: "--font-martian-mono",
-  subsets: ["latin"],
-  weight: ["300", "400", "500"],
-});
+export const viewport = {
+  themeColor: "#ffffff",
+};
 
 export const metadata: Metadata = {
-  title: "Backup Monitor | System Status",
-  description: "Advanced SQL Server Backup Monitoring Dashboard",
+  title: "Backup Monitor Dashboard",
+  description: "Professional backup monitoring system",
+  icons: {
+    icon: '/icon.png',
+    apple: '/icon.png',
+  }
 };
 
 export default function RootLayout({
@@ -31,11 +23,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${fontDisplay.variable} ${fontBody.variable} ${fontMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${inter.variable} antialiased`} suppressHydrationWarning>
+      <head>
+        <meta name="color-scheme" content="light" />
+      </head>
+      <body className="bg-white text-slate-900 transition-colors duration-200">
+        {children}
+      </body>
     </html>
   );
 }
