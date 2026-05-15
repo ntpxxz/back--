@@ -24,8 +24,9 @@ app.use(cors());
 app.use(express.json());
 
 const verifyToken = (req, res, next) => {
-  // Allow health check, job reporting (POST), and data dashboard (GET) without token
-  if (req.path === '/api/health' ||
+  // Allow login, health check, job reporting (POST), and data dashboard (GET) without token
+  if (req.path === '/api/auth/login' ||
+    req.path === '/api/health' ||
     (req.path === '/api/jobs' && req.method === 'POST') ||
     (req.method === 'GET' && ['/api/summary', '/api/detail', '/api/trend', '/api/servers'].includes(req.path))) return next();
   const token = req.headers.authorization?.split(' ')[1];

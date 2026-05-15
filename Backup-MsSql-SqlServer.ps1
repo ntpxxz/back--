@@ -23,7 +23,7 @@ param (
 
     [string]$BackupRootPath = '',
 
-    [string]$ApiBase = 'http://localhost:3001/api',
+    [string]$ApiBase = 'http://localhost:3111/api',
 
     [string]$ApiUsername = 'operator',
 

@@ -12,7 +12,9 @@
       "PowerShell(Get-ChildItem \"D:\\\\SAM\\\\backuptrack\\\\routes\" -ErrorAction SilentlyContinue | ForEach-Object { if \\($_.PSIsContainer\\) { \"DIR  $\\($_.Name\\)\" } else { \"FILE $\\($_.Name\\)\" } }; if \\(-not \\(Test-Path \"D:\\\\SAM\\\\backuptrack\\\\routes\"\\)\\) { \"NOT FOUND\" })",
       "PowerShell(Get-ChildItem \"D:\\\\SAM\\\\backuptrack\\\\__tests__\" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.PSIsContainer -eq $false } | Select-Object -ExpandProperty FullName | ForEach-Object { $_.Replace\\(\"D:\\\\SAM\\\\backuptrack\\\\__tests__\\\\\", \"\"\\) })",
       "PowerShell(netstat *)",
-      "PowerShell(docker rm *)"
+      "PowerShell(docker rm *)",
+      "Bash(powershell -NoProfile -Command \".\\\\Backup-MsSql-SqlServer.ps1 -ServerName 'svspd219' -TargetCode 'local' -ApiBase 'http://localhost:3111/api'\")",
+      "Bash(docker exec pg-main *)"
     ]
   }
 }
