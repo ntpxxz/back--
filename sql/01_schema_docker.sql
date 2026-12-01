@@ -70,7 +70,7 @@ CREATE INDEX IF NOT EXISTS idx_backup_jobs_status
     ON backup_jobs (status, start_time DESC);
 
 CREATE INDEX IF NOT EXISTS idx_backup_jobs_start_date
-    ON backup_jobs ((start_time AT TIME ZONE 'Asia/Bangkok')::DATE);
+    ON backup_jobs (((start_time AT TIME ZONE 'Asia/Bangkok')::DATE));
 
 -- ============================================================
 -- 4. alert_rules — กำหนด threshold สำหรับแจ้งเตือน
@@ -98,6 +98,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_servers_updated_at ON servers;
 CREATE TRIGGER trg_servers_updated_at
     BEFORE UPDATE ON servers
     FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
