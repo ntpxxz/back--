@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$SqlInstance,
     [Parameter(Mandatory = $true)][string]$SqlUser,
     [Parameter(Mandatory = $true)][string]$SqlPassword,
-    [Parameter(Mandatory = $false)][string]$ApiUrl = "http://localhost:3000/api",
+    [Parameter(Mandatory = $false)][string]$ApiUrl = "http://localhost:3111/api",
     [string]$ServerName = "svspd219",
     [string]$TargetCode = "192.168.101.219",
     [int]$LookbackHours = 24
@@ -31,7 +31,7 @@ catch {
 
 Write-Host "Step 2: Query Backup Status (Last $LookbackHours hours)" -ForegroundColor Cyan
 
-$sql = "SELECT TOP 500 database_name, type, backup_start_date, backup_finish_date, backup_size, DATEDIFF(MINUTE, backup_start_date, ISNULL(backup_finish_date, GETDATE())) AS DurationMin, CASE WHEN is_damaged = 1 THEN 'FAILED' WHEN backup_finish_date IS NULL THEN 'RUNNING' ELSE 'SUCCESS' END AS BackupStatus FROM msdb.dbo.backupset WHERE backup_finish_date >= DATEADD(hour, -$LookbackHours, GETDATE()) AND database_name NOT IN ('master', 'model', 'msdb', 'tempdb') AND type IN ('D', 'I', 'L') ORDER BY backup_finish_date DESC"
+$sql = "SELECT TOP 10000 database_name, type, backup_start_date, backup_finish_date, backup_size, DATEDIFF(MINUTE, backup_start_date, ISNULL(backup_finish_date, GETDATE())) AS DurationMin, CASE WHEN is_damaged = 1 THEN 'FAILED' WHEN backup_finish_date IS NULL THEN 'RUNNING' ELSE 'SUCCESS' END AS BackupStatus FROM msdb.dbo.backupset WHERE backup_finish_date >= DATEADD(hour, -$LookbackHours, GETDATE()) AND database_name NOT IN ('master', 'model', 'msdb', 'tempdb') AND type IN ('D', 'I', 'L') ORDER BY backup_finish_date DESC"
 
 try {
     $backups = Invoke-Sqlcmd -ServerInstance $SqlInstance -Username $SqlUser -Password $SqlPassword -Query $sql -ErrorAction Stop
@@ -120,33 +120,49 @@ Write-Host "Step 4: Send Successful Backups to API" -ForegroundColor Cyan
 
 $sentCount = 0
 $sendFailCount = 0
+$batchSize = 500
+$batch = [System.Collections.Generic.List[object]]::new()
 
 foreach ($backup in $backups) {
     if ($backup.BackupStatus -ne "SUCCESS") { continue }
 
-    $db = $backup.database_name
     $type = if ($backup.type -eq "D") { "FULL" } elseif ($backup.type -eq "I") { "DIFF" } elseif ($backup.type -eq "L") { "LOG" } else { "FULL" }
-    $sizeGB = [math]::Round($backup.backup_size / 1GB, 2)
 
-    $payload = @{
-        serverName    = $ServerName
-        targetCode    = $TargetCode
-        databaseName  = $db
-        backupType    = $type
-        status        = "ok"
-        startTime     = ($backup.backup_start_date).ToString("o")
-        endTime       = ($backup.backup_finish_date).ToString("o")
-        fileSizeBytes = [long]$backup.backup_size
-    } | ConvertTo-Json
+    $batch.Add(@{
+            databaseName  = $backup.database_name
+            backupType    = $type
+            status        = "ok"
+            startTime     = "{0:yyyy-MM-ddTHH:mm:ss}+07:00" -f $backup.backup_start_date
+            endTime       = "{0:yyyy-MM-ddTHH:mm:ss}+07:00" -f $backup.backup_finish_date
+            fileSizeBytes = [long]$backup.backup_size
+        })
 
+    if ($batch.Count -ge $batchSize) {
+        $payload = @{ serverName = $ServerName; targetCode = $TargetCode; jobs = $batch.ToArray() } | ConvertTo-Json -Depth 5
+        try {
+            $r = Invoke-RestMethod -Uri "$ApiUrl/jobs/batch" -Method POST -ContentType "application/json" -Body $payload -TimeoutSec 30 -ErrorAction Stop
+            Write-Host "  [BATCH] Sent $($batch.Count) records, inserted: $($r.inserted)" -ForegroundColor Green
+            $sentCount += $r.inserted
+        }
+        catch {
+            Write-Host "  [BATCH-FAIL] $($_.Exception.Message)" -ForegroundColor Red
+            $sendFailCount += $batch.Count
+        }
+        $batch.Clear()
+    }
+}
+
+# Flush remaining
+if ($batch.Count -gt 0) {
+    $payload = @{ serverName = $ServerName; targetCode = $TargetCode; jobs = $batch.ToArray() } | ConvertTo-Json -Depth 5
     try {
-        Invoke-RestMethod -Uri "$ApiUrl/jobs" -Method POST -ContentType "application/json" -Body $payload -TimeoutSec 10 -ErrorAction Stop | Out-Null
-        Write-Host "  [SENT] $db ($type) $sizeGB GB" -ForegroundColor Green
-        $sentCount++
+        $r = Invoke-RestMethod -Uri "$ApiUrl/jobs/batch" -Method POST -ContentType "application/json" -Body $payload -TimeoutSec 30 -ErrorAction Stop
+        Write-Host "  [BATCH] Sent $($batch.Count) records, inserted: $($r.inserted)" -ForegroundColor Green
+        $sentCount += $r.inserted
     }
     catch {
-        Write-Host "  [FAIL] $db - $($_.Exception.Message)" -ForegroundColor Red
-        $sendFailCount++
+        Write-Host "  [BATCH-FAIL] $($_.Exception.Message)" -ForegroundColor Red
+        $sendFailCount += $batch.Count
     }
 }
 

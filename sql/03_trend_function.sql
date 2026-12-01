@@ -28,4 +28,10 @@ LANGUAGE sql STABLE AS $$
     ORDER BY backup_date;
 $$;
 
-GRANT EXECUTE ON FUNCTION fn_get_backup_trend(DATE, DATE, VARCHAR) TO backup_api_user;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'backup_api_user') THEN
+        GRANT EXECUTE ON FUNCTION fn_get_backup_trend(DATE, DATE, VARCHAR) TO backup_api_user;
+    END IF;
+END
+$$;

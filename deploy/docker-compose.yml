@@ -1,0 +1,88 @@
+# ============================================================
+#  Backup Monitor v1.0.0 — Deploy from pre-built images
+#  (no source code / build needed on the target server)
+#
+#  External DB (default):  docker compose up -d
+#  Bundled DB:             docker compose --profile db up -d
+# ============================================================
+name: backuptrack
+
+services:
+  # ── PostgreSQL (optional, only with --profile db) ──────────
+  db:
+    image: postgres:15
+    container_name: backuptrack-db
+    profiles: ["db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-backup_monitor}
+      POSTGRES_USER: ${DB_USER:-rootpg}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      TZ: ${TZ:-Asia/Bangkok}
+    volumes:
+      - backuptrack-pgdata:/var/lib/postgresql/data
+      # runs 01..04 automatically on the FIRST start (empty volume only)
+      - ./sql:/docker-entrypoint-initdb.d:ro
+    networks:
+      - db-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Node.js API ────────────────────────────────────────────
+  api:
+    image: backuptrack-api:1.0.0
+    container_name: backuptrack-api
+    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:-pg-main}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-backup_monitor}
+      DB_USER: ${DB_USER:-rootpg}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      API_PORT: 3001
+      TZ: ${TZ:-Asia/Bangkok}
+    ports:
+      # The browser calls http://<host>:3114/api (baked in via NEXT_PUBLIC_API_PORT at build time)
+      - "3114:3001"
+    extra_hosts:
+      # lets DB_HOST=host.docker.internal reach a PostgreSQL running on the host
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+        required: false
+    networks:
+      - db-net
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ── Next.js Frontend ───────────────────────────────────────
+  frontend:
+    image: backuptrack-frontend:1.0.0
+    container_name: backuptrack-ui
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Bangkok}
+    ports:
+      - "${UI_PORT:-3113}:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - db-net
+
+networks:
+  db-net:
+    external: true
+    name: ${DB_NETWORK:-db-net}
+
+volumes:
+  backuptrack-pgdata:

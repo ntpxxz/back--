@@ -21,3 +21,6 @@ __tests__
 *.txt
 sql/
 DESIGN.md
+
+# Frontend is built as its own image
+frontend/
