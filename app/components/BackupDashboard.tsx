@@ -50,12 +50,14 @@ export default function BackupDashboard({ initialYear, initialMonth }: BackupDas
   const now = new Date();
   const bangkokNow = getBangkokDate(now);
   const todayDateStr = `${bangkokNow.getFullYear()}-${String(bangkokNow.getMonth() + 1).padStart(2, '0')}-${String(bangkokNow.getDate()).padStart(2, '0')}`;
-  const [year, setYear] = useState(initialYear || bangkokNow.getFullYear());
-  const [month, setMonth] = useState(initialMonth || bangkokNow.getMonth() + 1);
+  const defaultYear = initialYear || bangkokNow.getFullYear();
+  const defaultMonth = initialMonth || bangkokNow.getMonth() + 1;
+  const [year, setYear] = useState(defaultYear);
+  const [month, setMonth] = useState(defaultMonth);
   const [selDate, setSelDate] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const [tab, setTab] = useState<'calendar' | 'details' | 'trends'>('calendar');
 
@@ -71,11 +73,15 @@ export default function BackupDashboard({ initialYear, initialMonth }: BackupDas
   // Fetch summary on mount and interval
   useEffect(() => {
     if (!mounted) return;
-
+    console.log('📅 Fetching backup data for:', { year, month });
     fetchSummary(year, month);
-    const t = setInterval(() => fetchSummary(year, month), 60000);
+    const t = setInterval(() => {
+      console.log('🔄 Auto-refresh backup data for:', { year, month });
+      fetchSummary(year, month);
+    }, 60000);
     return () => clearInterval(t);
-  }, [mounted, year, month, fetchSummary]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, year, month]);
 
   // Select today if available, otherwise don't auto-select
   useEffect(() => {
@@ -89,7 +95,7 @@ export default function BackupDashboard({ initialYear, initialMonth }: BackupDas
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (selDate && mounted) {
-      setPage(1);
+      setPage(0);
       fetchDetail(selDate);
     }
     // fetchDetail is intentionally omitted from deps — its identity changes

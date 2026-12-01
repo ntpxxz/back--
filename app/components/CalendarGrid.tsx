@@ -111,7 +111,7 @@ export default function CalendarGrid({
                     ${status ? statusColors[status] : 'hover:bg-gray-100'}
                     ${!status && !isToday ? 'text-gray-700' : ''}
                   `}
-                  title={`${cell.jobs.length} jobs`}
+                  title={`${cell.jobs.reduce((sum, j) => sum + (j.runCount || 1), 0)} jobs`}
                 >
                   {cell.day}
                 </button>

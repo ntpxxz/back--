@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import { Check, X, Clock, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
+import { Check, X, Clock, ChevronDown, ChevronUp, AlertCircle, Download, FileText } from 'lucide-react';
 
 import type { BackupJob } from '../hooks/useBackupData';
 
@@ -120,19 +120,69 @@ export default function JobHistoryTable({
     setExpanded(newExpanded);
   };
 
+  const exportToCSV = () => {
+    const headers = ['Status', 'Server', 'Database', 'Type', 'Duration (Min)', 'Size (GB)', 'Message'];
+    const rows = sortedJobs.map(job => [
+      statusConfig[job.status as keyof typeof statusConfig]?.label || job.status,
+      `"${job.serverName}"`,
+      `"${job.databaseName}"`,
+      job.backupType,
+      job.durationMin || '0',
+      job.fileSizeGB || '0',
+      `"${(job.message || '').replace(/"/g, '""').replace(/\n/g, ' ')}"`
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `backup_jobs_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const exportToTXT = () => {
+    const content = sortedJobs.map(job => {
+      return `
+Server: ${job.serverName}
+Database: ${job.databaseName}
+Type: ${job.backupType}
+Status: ${statusConfig[job.status as keyof typeof statusConfig]?.label || job.status}
+Duration: ${job.durationMin}m
+Size: ${job.fileSizeGB}GB
+Message: ${job.message || 'None'}
+--------------------------------------------------`;
+    }).join('\n');
+
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `backup_jobs_${new Date().toISOString().split('T')[0]}.txt`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
   return (
     <div className="bg-white rounded-lg overflow-hidden">
-      <div className="p-4 border-b border-gray-200 flex items-center gap-4">
-        <input
-          type="text"
-          placeholder="Search by server or database..."
-          value={search}
-          onChange={(e) => {
-            onSearchChange(e.target.value);
-            onPageChange(0);
-          }}
-          className="flex-1 px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
-        />
+      <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-4">
+        <div className="flex-1 min-w-[200px] relative">
+          <input
+            type="text"
+            placeholder="Search by server or database..."
+            value={search}
+            onChange={(e) => {
+              onSearchChange(e.target.value);
+              onPageChange(0);
+            }}
+            className="w-full px-4 py-2 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+          />
+        </div>
         <select
           value={typeFilter}
           onChange={(e) => {
@@ -146,6 +196,25 @@ export default function JobHistoryTable({
           <option value="DIFF">DIFF</option>
           <option value="LOG">LOG</option>
         </select>
+
+        <div className="flex items-center gap-2 ml-auto">
+          <button
+            onClick={exportToCSV}
+            title="Export to CSV"
+            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <Download size={16} />
+            <span className="hidden sm:inline">CSV</span>
+          </button>
+          <button
+            onClick={exportToTXT}
+            title="Export to TXT"
+            className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+          >
+            <FileText size={16} />
+            <span className="hidden sm:inline">TXT</span>
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
@@ -202,7 +271,6 @@ export default function JobHistoryTable({
             ) : (
               paginatedJobs.map(job => {
                 const statusInfo = statusConfig[job.status as keyof typeof statusConfig] || statusConfig.ok;
-                const StatusIcon = statusInfo.icon;
 
                 return (
                   <React.Fragment key={job.jobId}>

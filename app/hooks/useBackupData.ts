@@ -27,6 +27,7 @@ export interface SummaryTarget {
   success: number;
   warn: number;
   fail: number;
+  totalJobs?: number;
 }
 
 export interface SummaryServer {
@@ -46,7 +47,7 @@ export type ApiStatus = 'on' | 'off' | 'load';
 // Detect API URL dynamically based on browser's location to support different networks
 const getApiUrl = () => {
   if (typeof window !== 'undefined') {
-    return `${window.location.protocol}//${window.location.hostname}:3111/api`;
+    return `${window.location.protocol}//${window.location.hostname}:${process.env.NEXT_PUBLIC_API_PORT || '3111'}/api`;
   }
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3111/api';
 };
@@ -59,14 +60,22 @@ export function useBackupData(year: number, month: number) {
   const [synced, setSynced] = useState('—');
 
   const fetchSummary = useCallback(async (y: number, m: number) => {
+    if (!y || !m) {
+      console.error('Invalid year or month:', { y, m });
+      setApiStatus('off');
+      return;
+    }
     setApiStatus('load');
     try {
-      const r = await fetch(`${API}/summary?year=${y}&month=${m}`, {
-        signal: AbortSignal.timeout(4000),
+      const url = `${API}/summary?year=${y}&month=${m}`;
+      console.log('Fetching from:', url);
+      const r = await fetch(url, {
+        signal: AbortSignal.timeout(8000),
       });
       if (!r.ok) throw new Error(`API error: ${r.status}`);
 
       const d = await r.json();
+      console.log('API response:', d);
       const dict: MonthData = {};
 
       (d.days || []).forEach((day: SummaryDay) => {
@@ -75,6 +84,7 @@ export function useBackupData(year: number, month: number) {
 
         Object.values(day.servers).forEach((s: SummaryServer) => {
           Object.values(s.targets).forEach((t: SummaryTarget) => {
+            const totalJobs = (t.success || 0) + (t.warn || 0) + (t.fail || 0);
             list.push({
               jobId: `${s.serverName}-${t.targetCode}`,
               serverName: s.serverName,
@@ -89,6 +99,7 @@ export function useBackupData(year: number, month: number) {
               message: `${t.success}✓ ${t.warn}⚠ ${t.fail}✕`,
               startTime: day.date + 'T00:00:00Z',
               _isSummary: true,
+              runCount: totalJobs,
             });
           });
         });
@@ -98,6 +109,7 @@ export function useBackupData(year: number, month: number) {
 
       setData(dict);
       setApiStatus('on');
+      console.log('Data loaded successfully:', dict);
       setSynced(
         new Date().toLocaleTimeString('th-TH', {
           hour: '2-digit',
@@ -105,8 +117,11 @@ export function useBackupData(year: number, month: number) {
           second: '2-digit',
         })
       );
-    } catch (err) {
-      console.error('Failed to fetch summary:', err);
+    } catch (err: any) {
+      console.error('❌ Failed to fetch summary');
+      console.error('Error message:', err?.message);
+      console.error('Error details:', err);
+      console.error('API URL was:', `${API}/summary?year=${y}&month=${m}`);
       setApiStatus('off');
     }
   }, []);

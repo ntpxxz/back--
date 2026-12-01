@@ -19,7 +19,9 @@ import {
     ChevronDown,
     Calendar,
     Server,
-    RefreshCw
+    RefreshCw,
+    Download,
+    FileText
 } from 'lucide-react';
 
 ChartJS.register(...registerables);
@@ -27,7 +29,7 @@ ChartJS.register(...registerables);
 // Detect API URL dynamically based on browser's location
 const getApiUrl = () => {
     if (typeof window !== 'undefined') {
-        return `${window.location.protocol}//${window.location.hostname}:3111/api`;
+        return `${window.location.protocol}//${window.location.hostname}:${process.env.NEXT_PUBLIC_API_PORT || '3111'}/api`;
     }
     return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3111/api';
 };
@@ -223,6 +225,63 @@ export default function TrendAnalytics() {
                         title="Refresh analytics"
                     >
                         <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            const headers = ['Date', 'Total Volume (GB)', 'Avg Duration (Min)', 'Success Rate (%)', 'Total Jobs', 'Success', 'Warning', 'Failed'];
+                            const rows = data.map(item => [
+                                item.date,
+                                item.totalGb.toFixed(2),
+                                item.avgDurationMin.toFixed(1),
+                                item.successRate.toFixed(1),
+                                item.total,
+                                item.ok,
+                                item.warn,
+                                item.fail
+                            ]);
+                            const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+                            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                            const link = document.createElement('a');
+                            const url = URL.createObjectURL(blob);
+                            link.setAttribute('href', url);
+                            link.setAttribute('download', `backup_trends_${new Date().toISOString().split('T')[0]}.csv`);
+                            link.click();
+                        }}
+                        disabled={!data.length}
+                        className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 hover:border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Export trend data to CSV"
+                    >
+                        <Download size={14} />
+                        <span className="hidden lg:inline">CSV</span>
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            const content = `Backup Trend Report - ${new Date().toISOString().split('T')[0]}\n` +
+                                `==================================================\n\n` +
+                                data.map(item => {
+                                    return `Date: ${item.date}\n` +
+                                        `Total Volume: ${item.totalGb.toFixed(2)} GB\n` +
+                                        `Avg Duration: ${item.avgDurationMin.toFixed(1)} min\n` +
+                                        `Success Rate: ${item.successRate.toFixed(1)}%\n` +
+                                        `Status: ${item.total} total (${item.ok} OK, ${item.warn} Warn, ${item.fail} Fail)\n` +
+                                        `--------------------------------------------------`;
+                                }).join('\n');
+
+                            const blob = new Blob([content], { type: 'text/plain;charset=utf-8;' });
+                            const link = document.createElement('a');
+                            const url = URL.createObjectURL(blob);
+                            link.setAttribute('href', url);
+                            link.setAttribute('download', `backup_trends_${new Date().toISOString().split('T')[0]}.txt`);
+                            link.click();
+                        }}
+                        disabled={!data.length}
+                        className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 bg-white border border-gray-200 hover:border-gray-300 rounded-lg shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors cursor-pointer disabled:opacity-50"
+                        title="Export trend data to TXT"
+                    >
+                        <FileText size={14} />
+                        <span className="hidden lg:inline">TXT</span>
                     </button>
                 </div>
             </div>
