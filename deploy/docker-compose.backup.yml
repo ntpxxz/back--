@@ -1,0 +1,40 @@
+# ============================================================
+#  Backup Monitor — scheduled PostgreSQL backups of backup_monitor
+#  Uses the same settings as pg-backup-worker on the old server.
+#
+#  Start:  powershell -ExecutionPolicy Bypass -File .\setup-backup.ps1
+#  Files:  ${PG_BACKUP_DIR}/{daily,weekly,monthly,last}/backup_monitor-*.sql.gz
+# ============================================================
+name: backuptrack-backup
+
+services:
+  pgbackup:
+    image: prodrigestivill/postgres-backup-local:latest
+    container_name: backuptrack-pgbackup
+    restart: unless-stopped
+    environment:
+      POSTGRES_HOST: ${DB_HOST:-pg-main}
+      POSTGRES_PORT: ${DB_PORT:-5432}
+      POSTGRES_DB: ${DB_NAME:-backup_monitor}
+      POSTGRES_USER: ${DB_USER:-rootpg}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_EXTRA_OPTS: "-Z1"
+      SCHEDULE: ${PG_BACKUP_SCHEDULE:-@daily}
+      BACKUP_KEEP_DAYS: ${PG_BACKUP_KEEP_DAYS:-7}
+      BACKUP_KEEP_WEEKS: ${PG_BACKUP_KEEP_WEEKS:-4}
+      BACKUP_KEEP_MONTHS: ${PG_BACKUP_KEEP_MONTHS:-6}
+      BACKUP_ON_START: "TRUE"
+      HEALTHCHECK_PORT: 8080
+      TZ: ${TZ:-Asia/Bangkok}
+    volumes:
+      - ${PG_BACKUP_DIR:-./pg-backups}:/backups
+    extra_hosts:
+      # lets DB_HOST=host.docker.internal reach a PostgreSQL running on the host
+      - "host.docker.internal:host-gateway"
+    networks:
+      - db-net
+
+networks:
+  db-net:
+    external: true
+    name: ${DB_NETWORK:-db-net}
