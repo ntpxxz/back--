@@ -24,7 +24,7 @@ param (
 
     [string]$BackupRootPath = '',     # ถ้าว่างจะใช้ default ตาม TargetCode
 
-    [string]$ApiBase = 'http://192.168.101.225:3001/api',
+    [string]$ApiBase = 'http://192.168.101.222:3114/api',
 
     [string]$ScriptVersion = '1.0.0',
 
