@@ -2,7 +2,7 @@ param(
     [Parameter(Mandatory = $true)][string]$SqlInstance,
     [Parameter(Mandatory = $true)][string]$SqlUser,
     [Parameter(Mandatory = $true)][string]$SqlPassword,
-    [Parameter(Mandatory = $false)][string]$ApiUrl = "http://localhost:3111/api",
+    [Parameter(Mandatory = $false)][string]$ApiUrl = "http://192.168.101.222:3114/api",
     [string]$ServerName = "svspd219",
     [string]$TargetCode = "192.168.101.219",
     [int]$LookbackHours = 24
